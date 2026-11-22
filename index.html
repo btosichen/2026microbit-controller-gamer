@@ -111,7 +111,7 @@
     <span id="btDot" class="dot"></span>
     <span id="btText">micro:bit 未連線</span>
     <button id="btnConnect" class="btn sm blue">連接 micro:bit</button>
-    <button id="btnCalib" class="btn sm gray" disabled title="把 micro:bit 平放在想要的「不動」角度後按下">校正</button>
+    <button id="btnCalib" class="btn sm gray" disabled title="放開搖桿後按下，把目前位置設為中心點">校正</button>
   </div>
   <span class="sep"></span>
   <div class="grp">
@@ -172,7 +172,7 @@
           <span><kbd>Shift</kbd></span><span>特殊攻擊：護盾衝擊波</span>
           <span><kbd>P</kbd></span><span>暫停 / 繼續</span>
           <span><kbd>M</kbd> / <kbd>F</kbd></span><span>靜音 / 全螢幕</span>
-          <span>micro:bit</span><span>傾斜＝移動，A＝射擊，B＝特殊攻擊</span>
+          <span>micro:bit 手把</span><span>搖桿＝移動，紅/藍＝射擊，綠/黃＝特殊攻擊</span>
         </div>
         <p class="small">燃料會隨時間減少，用完後每 4 秒扣 1 生命，記得撿燃料！</p>
       </div>
@@ -268,7 +268,7 @@
       </div>
       <div class="mbraw" id="mbRaw">尚未收到 micro:bit 資料</div>
       <p class="small" id="btHelp"></p>
-      <p class="small">靈敏度越高，傾斜一點點就飛得越快；死區越大，手微微晃動越不會亂飄。</p>
+      <p class="small">靈敏度越高，搖桿推一點點就飛得越快；死區越大，搖桿回不到正中間時越不會亂飄。</p>
     </div>
   </aside>
 </div>
@@ -296,7 +296,7 @@ const CONFIG = {
   shieldItemTime: 8,     // 撿到護盾道具的無敵秒數
   fuel: { max: 100, drainPerSec: 1.4, refill: 60, emptyDamageEvery: 4 },
   items: { fuelEvery: 22, crateEvery: 35, fallSpeed: 75 },
-  // 預設的 micro:bit 傾斜設定（畫面右下也能即時調整，並會記在瀏覽器中）
+  // 預設的 micro:bit 搖桿／傾斜設定（畫面右下也能即時調整，並會記在瀏覽器中）
   tilt: { sensitivity: 1.2, deadzone: 10, invertX: false, invertY: false, fullTilt: 55 },
   microbit: { timeoutMs: 1500, reconnectTries: 3 },
   sound: { sfxVolume: 0.7, musicVolume: 0.45 },
@@ -523,7 +523,7 @@ window.addEventListener('blur', () => { keys.clear(); if (state === 'playing') p
  * 7. 輸入：micro:bit（Web Bluetooth UART）
  * ---------------------------------------------------------------------
  * micro:bit → 瀏覽器：每 60 毫秒一行「x,y,a,b」
- *   x、y：傾斜量 -100～100（加速度 ÷10）；a、b：按鍵 0 或 1
+ *   x、y：搖桿（或傾斜）-100～100；a＝射擊鍵、b＝特殊攻擊鍵，0 或 1
  * 瀏覽器 → micro:bit：狀態改變時才傳一個字母（換行結尾）
  *   C 已連線　G 遊戲中　S 特殊攻擊冷卻中　H 受傷　P 暫停　O 遊戲結束
  * ===================================================================== */
@@ -587,7 +587,7 @@ async function openGatt() {
   tx.addEventListener('characteristicvaluechanged', onMbData);
   mb.connected = true; mb.stale = false; mb.buf = ''; mb.lastData = performance.now(); mb.lastMode = '';
   mb.manualDisconnect = false; mb.writeChain = Promise.resolve();
-  setBt('ok', '已連線：' + (mb.device.name || 'micro:bit'), '傾斜 micro:bit 移動戰機，A 射擊、B 特殊攻擊。');
+  setBt('ok', '已連線：' + (mb.device.name || 'micro:bit'), '推搖桿移動戰機，紅/藍鍵射擊、綠/黃鍵特殊攻擊。');
   Sound.play('pickup');
   updateBtButtons();
 }
@@ -626,7 +626,7 @@ function parseMbLine(line) {
   const x = +m[1], y = +m[2];
   if (Math.abs(x) > 100 || Math.abs(y) > 100) { mb.bad++; return; }
   mb.x = x; mb.y = y; mb.a = m[3] === '1'; mb.b = m[4] === '1';
-  if (mb.b && !mb.prevB) specialRequested = true;          // B 鍵「剛按下」才觸發一次
+  if (mb.b && !mb.prevB) specialRequested = true;          // 特殊攻擊鍵「剛按下」才觸發一次
   mb.prevB = mb.b;
   mb.good++; mb.lastData = performance.now();
   if (mb.stale) { mb.stale = false; setBt('ok', '已連線：' + (mb.device?.name || 'micro:bit'), '訊號恢復。'); }
@@ -1492,7 +1492,7 @@ function drawCanvasHud() {
   ctx.restore();
   sprite('shield', cx, cy, 24, 28, 0, ready ? (0.75 + Math.sin(G.time * 6) * 0.25) : 0.4);
   txt(ready ? '特殊攻擊 OK' : P.specialCd.toFixed(1) + ' 秒', cx + 34, cy - 8, 14, ready ? '#7fe3ff' : '#9fb8d3', 'left');
-  txt(ready ? 'Shift / B 鍵' : '冷卻中', cx + 34, cy + 11, 12, '#cfe8ff', 'left');
+  txt(ready ? 'Shift / 綠黃鍵' : '冷卻中', cx + 34, cy + 11, 12, '#cfe8ff', 'left');
   // 右下：燃料
   const fx = W - 150, fy = H - 30, fp = P.fuel / CONFIG.fuel.max;
   sprite('fuel', fx - 16, fy - 4, 22, 25);
