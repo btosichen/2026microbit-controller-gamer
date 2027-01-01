@@ -1,44 +1,52 @@
 /**
- * 藍鷹出擊 —— micro:bit 無線遙控器（MakeCode JavaScript）
- * 適用：Yahboom 基礎遊戲手把（YB-EMH02，搖桿＋右手紅綠藍黃 4 顆按鍵）
+ * 藍鷹出擊 —— micro:bit 無線遙控器（Yahboom YB-EMH02 搖桿手把版，MakeCode JavaScript）
+ *
+ * 手把腳位（YB-EMH02 v1.2）
+ *   左手搖桿：X 軸 P2、Y 軸 P1（類比）；搖桿按下 P8
+ *   右手四鍵：B1 紅 P13、B2 綠 P14、B3 藍 P15、B4 黃 P16
+ *   （不使用 micro:bit 本身的 A、B 鍵）
+ *
+ * 預設按鍵功能（可在下方 FIRE_PINS／SPECIAL_PINS 修改）
+ *   射擊（按住連發）：紅 P13、藍 P15
+ *   特殊攻擊　　　　：綠 P14、黃 P16、按下搖桿 P8
  *
  * 使用前：
  *   1. 到 https://makecode.microbit.org 建立新專案
  *   2. 「擴充功能」搜尋 bluetooth，加入 Bluetooth（會提示移除 radio，請按同意）
  *   3. 齒輪 → 「專案設定」→ 勾選「No Pairing Required: Anyone can connect via Bluetooth.」→ 儲存
  *   4. 上方切到「JavaScript」，把本檔內容全部貼上取代，再按「下載」燒錄到 micro:bit
- *   5. 把 micro:bit 插上手把，打開手把電源開關
+ *   5. 把 micro:bit 插上手把、打開手把電源。開機的 1 秒內「不要碰搖桿和按鍵」，程式會自動校正中心點
  *
- * 操作（不使用 micro:bit 的 A、B 鍵）：
- *   搖桿推動          → 移動戰機（往前推＝往上飛）
- *   紅色 B1、藍色 B3  → 射擊（按住連發）
- *   綠色 B2、黃色 B4  → 特殊攻擊：護盾衝擊波
- *   想改按鍵功能：修改下方 FIRE_PINS、SPECIAL_PINS 即可
+ * 按鍵測試：還沒連線時，按下按鍵，LED 會顯示 1～4（紅、綠、藍、黃）或 Z（搖桿按下），方便確認腳位
  *
- * 手把腳位（Yahboom 基礎手把）：
- *   搖桿前後 P1（前 0、中 約 511、後 1023）  搖桿左右 P2（右 0、中 約 511、左 1023）
- *   搖桿按下 P8　紅 B1＝P13　綠 B2＝P14　藍 B3＝P15　黃 B4＝P16（按下＝0、放開＝1）
- *
- * 傳給瀏覽器（每 60 毫秒一行，格式與遊戲相同，遊戲不用改）：  x,y,a,b
- *   x：左右 -100～100（往右為正）   y：前後 -100～100（往前推為正＝往上飛）
- *   a：射擊鍵是否按著（1/0）        b：特殊攻擊鍵是否按著（1/0）
+ * 傳給瀏覽器（每 60 毫秒一行，格式和遊戲相同，遊戲不用改）： x,y,a,b
+ *   x：搖桿左右 -100～100（往右為正）
+ *   y：搖桿上下 -100～100（往上為正）
+ *   a：射擊鍵是否按著（1／0）　b：特殊攻擊鍵是否按著（1／0）
  *
  * 從瀏覽器收到（狀態改變時才送一個字母）：
  *   C 已連線   G 遊戲中   S 特殊攻擊冷卻中   H 受傷   P 暫停   O 遊戲結束
  */
 
 // ====== 可修改的設定 ======
-const FIRE_PINS = [DigitalPin.P13, DigitalPin.P15]      // 射擊：紅 B1、藍 B3
-const SPECIAL_PINS = [DigitalPin.P14, DigitalPin.P16]   // 特殊攻擊：綠 B2、黃 B4
-const STICK_PRESS_FIRES = true   // 按下搖桿也可以射擊；不想要就改成 false
-const USE_TILT = false           // 改成 true＝改用 micro:bit 傾斜移動（不用搖桿）
+const PIN_X = AnalogPin.P2            // 搖桿左右
+const PIN_Y = AnalogPin.P1            // 搖桿上下
+const FIRE_PINS = [DigitalPin.P13, DigitalPin.P15]                       // 射擊鍵
+const SPECIAL_PINS = [DigitalPin.P14, DigitalPin.P16, DigitalPin.P8]     // 特殊攻擊鍵
+const INVERT_X = false                // 左右相反時改成 true（也可以在遊戲設定面板勾「方向反轉」）
+const INVERT_Y = false                // 上下相反時改成 true
+const DEADZONE = 30                   // 搖桿中心的死區（0～1023 的原始值），手放開飛機還會飄就調大
+const FULL = 420                      // 推到距離中心多少（原始值）算「推到底」
 
 let connected = false
 let mode = "W"        // W＝等待連線
 let hurtUntil = 0     // 受傷圖示顯示到什麼時候（毫秒）
 let shown = ""        // 目前 LED 上的圖示，避免重複重畫
-let centerFB = 511    // 搖桿前後中心值（開機時自動校正）
-let centerLR = 511    // 搖桿左右中心值
+let centerX = 512
+let centerY = 512
+const ALL_PINS = [DigitalPin.P13, DigitalPin.P14, DigitalPin.P15, DigitalPin.P16, DigitalPin.P8]
+const PIN_LABEL = ["1", "2", "3", "4", "Z"]
+let idle: number[] = []   // 每個按鍵「沒按」時讀到的值（自動判斷按下是 0 還是 1）
 
 // 自訂圖示
 const ICON_WAIT = images.createImage(`
@@ -63,51 +71,52 @@ const ICON_COOL = images.createImage(`
     . . # . .
     `)
 
-// 按鍵設為上拉：放開＝1、按下＝0
-for (let p of FIRE_PINS) {
-    pins.setPull(p, PinPullMode.PullUp)
+// ====== 開機校正：記下搖桿中心點與按鍵放開時的狀態 ======
+for (let k = 0; k < ALL_PINS.length; k++) {
+    pins.setPull(ALL_PINS[k], PinPullMode.PullUp)
 }
-for (let p of SPECIAL_PINS) {
-    pins.setPull(p, PinPullMode.PullUp)
+basic.pause(200)
+let sumX = 0
+let sumY = 0
+for (let i = 0; i < 16; i++) {
+    sumX += pins.analogReadPin(PIN_X)
+    sumY += pins.analogReadPin(PIN_Y)
+    basic.pause(20)
 }
-pins.setPull(DigitalPin.P8, PinPullMode.PullUp)
-
-// 開機時請不要碰搖桿：讀 10 次取平均當作中心點
-function calibrateStick() {
-    let sumFB = 0
-    let sumLR = 0
-    for (let i = 0; i < 10; i++) {
-        sumFB += pins.analogReadPin(AnalogPin.P1)
-        sumLR += pins.analogReadPin(AnalogPin.P2)
-        basic.pause(10)
-    }
-    let fb = Math.idiv(sumFB, 10)
-    let lr = Math.idiv(sumLR, 10)
-    // 數值離 511 太遠，表示開機時搖桿被推著或沒插好手把，就用預設值
-    centerFB = (fb > 350 && fb < 670) ? fb : 511
-    centerLR = (lr > 350 && lr < 670) ? lr : 511
+centerX = Math.idiv(sumX, 16)
+centerY = Math.idiv(sumY, 16)
+for (let k = 0; k < ALL_PINS.length; k++) {
+    idle.push(pins.digitalReadPin(ALL_PINS[k]))
 }
 
-// 把搖桿讀值換成 -100～100：中心為 0，推到底為 ±100
-function stickAxis(raw: number, center: number): number {
-    let d = center - raw   // 前（或右）推時 raw 變小，所以用 center - raw 得到正值
-    let range = d > 0 ? center : 1023 - center
-    if (range < 50) {
-        range = 50
-    }
-    return Math.constrain(Math.idiv(d * 100, range), -100, 100)
+function isDown(p: DigitalPin): boolean {
+    let k = ALL_PINS.indexOf(p)
+    let rest = k >= 0 ? idle[k] : 1
+    return pins.digitalReadPin(p) != rest
 }
-
-function anyPressed(list: DigitalPin[]): boolean {
-    for (let p of list) {
-        if (pins.digitalReadPin(p) == 0) {
-            return true
+function anyDown(list: DigitalPin[]): number {
+    for (let k = 0; k < list.length; k++) {
+        if (isDown(list[k])) {
+            return 1
         }
     }
-    return false
+    return 0
+}
+// 把搖桿原始值換成 -100～100：扣掉中心點、套用死區、推到底約等於 55
+//（遊戲預設「推到 55 就是最高速」，所以靈敏度維持遊戲預設即可）
+function axis(raw: number, center: number, invert: boolean): number {
+    let d = center - raw          // 依 YB-EMH02：數值變小＝往右／往上
+    if (invert) {
+        d = -d
+    }
+    if (Math.abs(d) <= DEADZONE) {
+        return 0
+    }
+    let sign = d > 0 ? 1 : -1
+    let v = Math.idiv((Math.abs(d) - DEADZONE) * 60, FULL - DEADZONE)
+    return Math.constrain(sign * v, -100, 100)
 }
 
-calibrateStick()
 bluetooth.startUartService()
 
 bluetooth.onBluetoothConnected(function () {
@@ -138,18 +147,11 @@ bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () 
 // 迴圈一：送出搖桿與按鍵（每秒約 16 次，資料很小，不會塞住藍牙）
 basic.forever(function () {
     if (connected) {
-        let x = 0
-        let y = 0
-        if (USE_TILT) {
-            x = Math.constrain(Math.idiv(input.acceleration(Dimension.X), 10), -100, 100)
-            y = Math.constrain(Math.idiv(input.acceleration(Dimension.Y), 10), -100, 100)
-        } else {
-            x = stickAxis(pins.analogReadPin(AnalogPin.P2), centerLR)   // 往右推＝正
-            y = stickAxis(pins.analogReadPin(AnalogPin.P1), centerFB)   // 往前推＝正（往上飛）
-        }
-        let fire = anyPressed(FIRE_PINS) || (STICK_PRESS_FIRES && pins.digitalReadPin(DigitalPin.P8) == 0)
-        let special = anyPressed(SPECIAL_PINS)
-        bluetooth.uartWriteLine("" + x + "," + y + "," + (fire ? 1 : 0) + "," + (special ? 1 : 0))
+        let x = axis(pins.analogReadPin(PIN_X), centerX, INVERT_X)
+        let y = axis(pins.analogReadPin(PIN_Y), centerY, INVERT_Y)
+        let a = anyDown(FIRE_PINS)
+        let b = anyDown(SPECIAL_PINS)
+        bluetooth.uartWriteLine("" + x + "," + y + "," + a + "," + b)
     }
     basic.pause(60)
 })
@@ -159,12 +161,20 @@ basic.forever(function () {
     let want = mode
     if (!connected) {
         want = "W"
+        // 按鍵測試：還沒連線時，按下哪個鍵就顯示它的編號
+        for (let k = 0; k < ALL_PINS.length; k++) {
+            if (pins.digitalReadPin(ALL_PINS[k]) != idle[k]) {
+                want = "K" + PIN_LABEL[k]
+            }
+        }
     } else if (input.runningTime() < hurtUntil) {
         want = "H"
     }
     if (want != shown) {
         shown = want
-        if (want == "W") {
+        if (want.charAt(0) == "K") {
+            basic.showString(want.charAt(1), 0)  // 按鍵測試：1 紅、2 綠、3 藍、4 黃、Z 搖桿
+        } else if (want == "W") {
             ICON_WAIT.showImage(0, 0)          // B：等待藍牙連線
         } else if (want == "C") {
             basic.showIcon(IconNames.Yes, 0)   // 勾勾：已連線

@@ -2,9 +2,14 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#060d17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>藍鷹出擊：micro:bit 像素空戰</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/icon-192.png">
 <style>
   :root{
     --bg:#08111d; --panel:#132a44; --panel2:#0f2238; --line:#2f5f8f;
@@ -13,7 +18,7 @@
     --font:"Microsoft JhengHei","PingFang TC","Noto Sans TC","Heiti TC",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+  html,body{margin:0;height:100%;height:100dvh;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;overscroll-behavior:none}
   body{display:flex;flex-direction:column}
   button,input,select{font-family:var(--font);font-size:16px}
 
@@ -39,7 +44,7 @@
   .btn.sm{font-size:13px;padding:3px 9px;border-width:2px;box-shadow:inset -2px -3px 0 rgba(0,0,0,.25), 0 2px 0 #000}
 
   /* ── 滿版遊戲區 ── */
-  #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#060d17}
+  #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#060d17;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   #game{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 
   /* ── 右側抽屜（排行榜、設定） ── */
@@ -101,6 +106,51 @@
   .errlist{font-family:ui-monospace,Menlo,Consolas,monospace;color:#ffd0d6;font-size:13px;text-align:left;max-height:160px;overflow:auto;width:100%;white-space:pre}
   .btnrow{display:flex;gap:8px;flex-wrap:wrap}
   .btnrow .btn{flex:1}
+
+  /* ── 手機觸控操作 ── */
+  .touchui{display:none;position:absolute;inset:0;z-index:5;pointer-events:none}
+  body.touch[data-state=playing] .touchui{display:block}
+  .tzone{position:absolute;left:0;top:12%;bottom:0;width:58%;pointer-events:auto}
+  .stick-base{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;
+    border:4px solid rgba(255,255,255,.55);background:rgba(8,20,40,.35);box-shadow:inset 0 0 0 4px rgba(0,0,0,.35);
+    opacity:.45;transition:opacity .15s;pointer-events:none}
+  .stick-base.active{opacity:.95}
+  .stick-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#9fe6ff,#2f8fd0 60%,#174a7a);border:3px solid #000;box-shadow:0 3px 0 #000}
+  .tbtn{position:absolute;pointer-events:auto;border:4px solid #000;border-radius:50%;color:#fff;font-family:var(--font);
+    font-weight:bold;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    text-shadow:2px 2px 0 #000;box-shadow:0 5px 0 #000, inset -4px -6px 0 rgba(0,0,0,.25);touch-action:none;
+    -webkit-tap-highlight-color:transparent;padding:0}
+  .tbtn img{width:46%;height:46%;object-fit:contain;pointer-events:none}
+  .tbtn span{font-size:13px;pointer-events:none}
+  .tbtn.down{transform:translateY(4px);box-shadow:0 1px 0 #000, inset -4px -6px 0 rgba(0,0,0,.25);filter:brightness(1.25)}
+  .tbtn.fire{width:96px;height:96px;right:calc(22px + env(safe-area-inset-right));bottom:calc(34px + env(safe-area-inset-bottom));background:rgba(255,90,110,.82)}
+  .tbtn.fire img{width:20%;height:44%}
+  .tbtn.special{width:74px;height:74px;right:calc(128px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));
+    background:conic-gradient(rgba(76,201,240,.9) calc(var(--p,1) * 360deg), rgba(40,60,80,.85) 0)}
+  .tbtn.special.cool span{color:#cfe8ff}
+  .tbtn.special.cool img{opacity:.45}
+  .tbtn.pause{width:46px;height:46px;border-radius:10px;right:calc(10px + env(safe-area-inset-right));top:27%;
+    background:rgba(8,20,40,.6);font-size:16px;box-shadow:0 3px 0 #000}
+  .tbtn.auto{width:58px;height:58px;right:calc(34px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));
+    background:rgba(8,20,40,.7);border-width:3px}
+  .tbtn.auto span{font-size:11px;line-height:1.1;text-align:center}
+  .tbtn.auto.on{background:rgba(61,220,151,.85)}
+  .touch-only{display:none} body.touch .touch-only{display:revert}
+  body.touch .desk-only{display:none}
+  #btnInstall{display:none} body.can-install #btnInstall{display:inline-block}
+  .installbox{display:none} body.can-install .installbox{display:block}
+
+  /* ── 窄螢幕（手機）精簡上方列 ── */
+  @media (max-width:760px){
+    .topbar{flex-wrap:nowrap;overflow-x:auto;gap:5px;padding:3px 6px;padding-top:calc(3px + env(safe-area-inset-top));scrollbar-width:none}
+    .topbar::-webkit-scrollbar{display:none}
+    .topbar h1,.topbar .sep,.topbar .spacer,#btText{display:none}
+    .btn.sm{font-size:12px;padding:3px 7px;white-space:nowrap}
+    .overlay h2{font-size:30px}
+    .overlay{padding:12px}
+    .bigscore{font-size:36px}
+  }
 </style>
 </head>
 <body>
@@ -111,7 +161,7 @@
     <span id="btDot" class="dot"></span>
     <span id="btText">micro:bit 未連線</span>
     <button id="btnConnect" class="btn sm blue">連接 micro:bit</button>
-    <button id="btnCalib" class="btn sm gray" disabled title="放開搖桿後按下，把目前位置設為中心點">校正</button>
+    <button id="btnCalib" class="btn sm gray" disabled title="把 micro:bit 平放在想要的「不動」角度後按下">校正</button>
   </div>
   <span class="sep"></span>
   <div class="grp">
@@ -124,6 +174,7 @@
     <button id="btnSfx" class="btn sm green" title="音效開關（M 鍵切換全部聲音）">音效 開</button>
     <button id="btnMusic" class="btn sm green" title="背景音樂開關">音樂 開</button>
     <button id="btnFull" class="btn sm gray" title="全螢幕（F 鍵）">全螢幕</button>
+    <button id="btnInstall" class="btn sm green" title="把遊戲安裝到手機主畫面">安裝 App</button>
     <button id="btnDrawer" class="btn sm">排行榜．設定</button>
   </div>
 </header>
@@ -131,6 +182,16 @@
 <div id="stage">
   <canvas id="game" tabindex="0" aria-label="遊戲畫面"></canvas>
   <div id="toast" class="toast"></div>
+
+  <!-- 手機觸控操作：左半邊拖曳＝搖桿；右下＝射擊、特殊攻擊 -->
+  <div id="touchUI" class="touchui">
+    <div id="tzMove" class="tzone"></div>
+    <div id="stickBase" class="stick-base"><div id="stickKnob" class="stick-knob"></div></div>
+    <button id="tbPause" class="tbtn pause" aria-label="暫停">II</button>
+    <button id="tbAuto" class="tbtn auto" aria-label="自動射擊"><span>自動<br>射擊</span></button>
+    <button id="tbSpecial" class="tbtn special" aria-label="特殊攻擊"><img src="assets/護盾道具.png" alt=""><span id="tbSpecialTxt">特攻</span></button>
+    <button id="tbFire" class="tbtn fire" aria-label="射擊"><img src="assets/玩家藍色子彈.png" alt=""><span>射擊</span></button>
+  </div>
 
   <!-- 載入中 / 載入失敗 -->
   <div id="ovLoading" class="overlay show">
@@ -163,16 +224,18 @@
     </div>
     <div class="err" id="nameErr"></div>
     <button id="btnStart" class="btn big green">開始遊戲</button>
+    <div class="installbox"><button class="btn green" data-act="install">安裝到手機主畫面（像 App 一樣全螢幕遊玩）</button></div>
     <div class="twocol" style="max-width:820px">
       <div class="card">
         <h3>操作說明</h3>
         <div class="keys">
-          <span><kbd>←↑↓→</kbd> / <kbd>WASD</kbd></span><span>移動戰機</span>
-          <span><kbd>空白鍵</kbd></span><span>發射子彈（按住連發）</span>
-          <span><kbd>Shift</kbd></span><span>特殊攻擊：護盾衝擊波</span>
-          <span><kbd>P</kbd></span><span>暫停 / 繼續</span>
-          <span><kbd>M</kbd> / <kbd>F</kbd></span><span>靜音 / 全螢幕</span>
-          <span>micro:bit 手把</span><span>搖桿＝移動，紅/藍＝射擊，綠/黃＝特殊攻擊</span>
+          <span class="desk-only"><kbd>←↑↓→</kbd> / <kbd>WASD</kbd></span><span class="desk-only">移動戰機</span>
+          <span class="desk-only"><kbd>空白鍵</kbd></span><span class="desk-only">發射子彈（按住連發）</span>
+          <span class="desk-only"><kbd>Shift</kbd></span><span class="desk-only">特殊攻擊：護盾衝擊波</span>
+          <span class="desk-only"><kbd>P</kbd></span><span class="desk-only">暫停 / 繼續</span>
+          <span class="desk-only"><kbd>M</kbd> / <kbd>F</kbd></span><span class="desk-only">靜音 / 全螢幕</span>
+          <span class="touch-only">手機</span><span class="touch-only">左半邊拖曳＝虛擬搖桿，右下紅鍵＝射擊（按住連發），藍鍵＝特殊攻擊，右側 II＝暫停</span>
+          <span>micro:bit 手把</span><span>左搖桿＝移動，紅／藍鍵＝射擊，綠／黃鍵或按下搖桿＝特殊攻擊</span>
         </div>
         <p class="small">燃料會隨時間減少，用完後每 4 秒扣 1 生命，記得撿燃料！</p>
       </div>
@@ -252,6 +315,18 @@
     </div>
 
     <div class="panel">
+      <h2>手機觸控</h2>
+      <div class="setrow"><label for="setTouch">觸控按鈕</label>
+        <select id="setTouch"><option value="auto">自動偵測</option><option value="on">一律顯示</option><option value="off">不顯示</option></select></div>
+      <div class="setrow"><label for="setTouchSens">搖桿靈敏度</label><input type="range" id="setTouchSens" min="0.6" max="2" step="0.1"><output id="outTouchSens"></output></div>
+      <div class="setrow"><label>其他</label>
+        <label><input type="checkbox" id="setAutoFire"> 自動射擊</label>
+        <label><input type="checkbox" id="setVibrate"> 受傷震動</label>
+      </div>
+      <p class="small">手機上：左半邊任何位置按住拖曳就是搖桿；右下紅色鍵射擊、藍色鍵特殊攻擊，右側 II 暫停。</p>
+    </div>
+
+    <div class="panel">
       <h2>聲音</h2>
       <div class="setrow"><label for="setSfxVol">音效音量</label><input type="range" id="setSfxVol" min="0" max="1" step="0.05"><output id="outSfxVol"></output></div>
       <div class="setrow"><label for="setMusicVol">音樂音量</label><input type="range" id="setMusicVol" min="0" max="1" step="0.05"><output id="outMusicVol"></output></div>
@@ -268,7 +343,7 @@
       </div>
       <div class="mbraw" id="mbRaw">尚未收到 micro:bit 資料</div>
       <p class="small" id="btHelp"></p>
-      <p class="small">靈敏度越高，搖桿推一點點就飛得越快；死區越大，搖桿回不到正中間時越不會亂飄。</p>
+      <p class="small">靈敏度越高，搖桿推一點點就飛得越快；死區越大，放開搖桿時越不會亂飄。</p>
     </div>
   </aside>
 </div>
@@ -279,7 +354,7 @@
  * 1. 可調整設定（老師、學生可以改這裡）
  * ===================================================================== */
 const H = 800;   // 遊戲「邏輯高度」固定 800，所有碰撞都用邏輯座標計算，縮放視窗不會錯位
-let W = 480;     // 邏輯寬度會依視窗比例自動調整（滿版），最窄 420、最寬 1500
+let W = 480;     // 邏輯寬度會依視窗比例自動調整（滿版），最窄 340（手機直拿）、最寬 1500
 
 const CONFIG = {
   // 難度：spawn＝敵機出現頻率倍率、speed＝敵機速度倍率、bullet＝敵彈速度與射擊頻率倍率、hp＝初始生命
@@ -296,7 +371,7 @@ const CONFIG = {
   shieldItemTime: 8,     // 撿到護盾道具的無敵秒數
   fuel: { max: 100, drainPerSec: 1.4, refill: 60, emptyDamageEvery: 4 },
   items: { fuelEvery: 22, crateEvery: 35, fallSpeed: 75 },
-  // 預設的 micro:bit 搖桿／傾斜設定（畫面右下也能即時調整，並會記在瀏覽器中）
+  // 預設的 micro:bit 傾斜設定（畫面右下也能即時調整，並會記在瀏覽器中）
   tilt: { sensitivity: 1.2, deadzone: 10, invertX: false, invertY: false, fullTilt: 55 },
   microbit: { timeoutMs: 1500, reconnectTries: 3 },
   sound: { sfxVolume: 0.7, musicVolume: 0.45 },
@@ -310,7 +385,7 @@ const CONFIG = {
 };
 
 // 分數表
-const GAME_VERSION = '1.3';
+const GAME_VERSION = '1.4';
 
 const SCORE = { red: 100, orange: 150, purple: 200, drone: 80, aa: 250, radar: 300,
   bossBase: 3000, bossPerWave: 1000, star: 500, heart: 200, shield: 200, fuel: 150, crate: 300 };
@@ -374,7 +449,8 @@ let settings = loadSettings();
 function loadSettings() {
   const def = { sensitivity: CONFIG.tilt.sensitivity, deadzone: CONFIG.tilt.deadzone,
     invertX: CONFIG.tilt.invertX, invertY: CONFIG.tilt.invertY, difficulty: 'normal', lastName: '', cloudUrl: '',
-    sfxOn: true, musicOn: true, sfxVol: CONFIG.sound.sfxVolume, musicVol: CONFIG.sound.musicVolume };
+    sfxOn: true, musicOn: true, sfxVol: CONFIG.sound.sfxVolume, musicVol: CONFIG.sound.musicVolume,
+    touchMode: 'auto', touchSens: 1.2, autoFire: false, vibrate: true };
   try {
     const s = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || '{}');
     if (!s || typeof s !== 'object') return def;
@@ -388,6 +464,9 @@ function loadSettings() {
       sfxOn: s.sfxOn !== false, musicOn: s.musicOn !== false,
       sfxVol: Number.isFinite(+s.sfxVol) ? clamp(+s.sfxVol, 0, 1) : def.sfxVol,
       musicVol: Number.isFinite(+s.musicVol) ? clamp(+s.musicVol, 0, 1) : def.musicVol,
+      touchMode: ['auto', 'on', 'off'].includes(s.touchMode) ? s.touchMode : 'auto',
+      touchSens: Number.isFinite(+s.touchSens) ? clamp(+s.touchSens, 0.6, 2) : def.touchSens,
+      autoFire: !!s.autoFire, vibrate: s.vibrate !== false,
     };
   } catch (e) { return def; }
 }
@@ -487,7 +566,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.max(1, Math.round(r.width * dpr));
   canvas.height = Math.max(1, Math.round(r.height * dpr));
-  W = clamp(Math.round(H * r.width / Math.max(1, r.height)), 420, 1500);
+  W = clamp(Math.round(H * r.width / Math.max(1, r.height)), 340, 1500);
   const scale = Math.min(canvas.width / W, canvas.height / H);
   VIEW = { scale, ox: (canvas.width - W * scale) / 2, oy: (canvas.height - H * scale) / 2 };
   if (P) { P.x = clamp(P.x, SIZE.player[0] / 2, W - SIZE.player[0] / 2); }
@@ -518,12 +597,13 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space' && state !== 'start' && !typing(e)) e.preventDefault(); });
 window.addEventListener('blur', () => { keys.clear(); if (state === 'playing') pauseGame('視窗切換到別處，遊戲自動暫停'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pauseGame('已切換到其他 App 或關閉螢幕，遊戲自動暫停'); });
 
 /* =====================================================================
  * 7. 輸入：micro:bit（Web Bluetooth UART）
  * ---------------------------------------------------------------------
  * micro:bit → 瀏覽器：每 60 毫秒一行「x,y,a,b」
- *   x、y：搖桿（或傾斜）-100～100；a＝射擊鍵、b＝特殊攻擊鍵，0 或 1
+ *   x、y：搖桿（或傾斜）量 -100～100；a＝射擊鍵、b＝特殊攻擊鍵：0 或 1
  * 瀏覽器 → micro:bit：狀態改變時才傳一個字母（換行結尾）
  *   C 已連線　G 遊戲中　S 特殊攻擊冷卻中　H 受傷　P 暫停　O 遊戲結束
  * ===================================================================== */
@@ -547,7 +627,7 @@ async function connectMicrobit() {
   if (mb.connected) { mb.manualDisconnect = true; try { mb.device.gatt.disconnect(); } catch (_) {} return; }
   if (mb.connecting) return;
   if (!navigator.bluetooth) {
-    setBt('err', '此瀏覽器不支援藍牙連線', '請改用電腦版 Chrome 或 Edge，並用 https:// 或 http://localhost 開啟。仍可用鍵盤遊玩。');
+    setBt('err', '此瀏覽器不支援藍牙連線', '請改用 Chrome 或 Edge（電腦或 Android），並用 https:// 或 http://localhost 開啟。仍可用鍵盤或觸控遊玩。');
     return;
   }
   if (!window.isSecureContext) {
@@ -587,7 +667,7 @@ async function openGatt() {
   tx.addEventListener('characteristicvaluechanged', onMbData);
   mb.connected = true; mb.stale = false; mb.buf = ''; mb.lastData = performance.now(); mb.lastMode = '';
   mb.manualDisconnect = false; mb.writeChain = Promise.resolve();
-  setBt('ok', '已連線：' + (mb.device.name || 'micro:bit'), '推搖桿移動戰機，紅/藍鍵射擊、綠/黃鍵特殊攻擊。');
+  setBt('ok', '已連線：' + (mb.device.name || 'micro:bit'), '用左搖桿移動戰機，紅／藍鍵射擊，綠／黃鍵特殊攻擊。');
   Sound.play('pickup');
   updateBtButtons();
 }
@@ -626,7 +706,7 @@ function parseMbLine(line) {
   const x = +m[1], y = +m[2];
   if (Math.abs(x) > 100 || Math.abs(y) > 100) { mb.bad++; return; }
   mb.x = x; mb.y = y; mb.a = m[3] === '1'; mb.b = m[4] === '1';
-  if (mb.b && !mb.prevB) specialRequested = true;          // 特殊攻擊鍵「剛按下」才觸發一次
+  if (mb.b && !mb.prevB) specialRequested = true;          // B 鍵「剛按下」才觸發一次
   mb.prevB = mb.b;
   mb.good++; mb.lastData = performance.now();
   if (mb.stale) { mb.stale = false; setBt('ok', '已連線：' + (mb.device?.name || 'micro:bit'), '訊號恢復。'); }
@@ -657,7 +737,7 @@ function tiltAxis(v, off, invert) {
   return Math.sign(d) * Math.min(1, n);
 }
 function updateBtButtons() {
-  $('btnConnect').textContent = mb.connected ? '中斷 micro:bit' : '連接 micro:bit';
+  $('btnConnect').textContent = mb.connected ? L('中斷 micro:bit', '中斷') : L('連接 micro:bit', 'micro:bit');
   $('btnCalib').disabled = !mb.connected;
 }
 $('btnConnect').addEventListener('click', e => { e.currentTarget.blur(); connectMicrobit(); });
@@ -914,6 +994,154 @@ async function loadTop() {
   catch (e) { renderCloudBoard([], '讀取失敗：' + e.message); }
 }
 
+
+/* =====================================================================
+ * 7-D. 手機觸控操作：虛擬搖桿（左半邊任意位置）＋射擊／特殊攻擊／暫停按鈕
+ * ===================================================================== */
+const touch = { stickId: null, ox: 0, oy: 0, x: 0, y: 0, fire: false, fireId: null, seen: false };
+const STICK_R = 56;                                    // 搖桿可拉動的半徑（螢幕像素）
+const coarse = window.matchMedia ? window.matchMedia('(pointer: coarse)') : { matches: false };
+function touchActive() {
+  if (settings.touchMode === 'on') return true;
+  if (settings.touchMode === 'off') return false;
+  return coarse.matches || touch.seen;
+}
+function applyTouchClass() { document.body.classList.toggle('touch', touchActive()); }
+function touchReset() {
+  touch.stickId = null; touch.x = touch.y = 0; touch.fire = false; touch.fireId = null;
+  const base = $('stickBase'); if (base) { base.classList.remove('active'); placeStickHome(); $('stickKnob').style.transform = ''; }
+  const f = $('tbFire'); if (f) f.classList.remove('down');
+}
+function placeStickHome() {
+  const r = stage.getBoundingClientRect(), base = $('stickBase');
+  base.style.left = Math.min(120, r.width * 0.24) + 'px';
+  base.style.top = (r.height - 140) + 'px';
+}
+function buzz(pattern) { if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (_) {} } }
+function bindTouch() {
+  const zone = $('tzMove'), base = $('stickBase'), knob = $('stickKnob');
+  const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  function moveStick(e) {
+    const [px, py] = local(e);
+    let dx = px - touch.ox, dy = py - touch.oy;
+    const d = Math.hypot(dx, dy);
+    if (d > STICK_R) { dx = dx / d * STICK_R; dy = dy / d * STICK_R; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    let nx = dx / STICK_R, ny = dy / STICK_R;
+    const m = Math.hypot(nx, ny), dead = 0.12;
+    if (m < dead) { nx = ny = 0; }
+    else { const k = Math.min(1, (m - dead) / (1 - dead) * settings.touchSens) / m; nx *= k; ny *= k; }
+    touch.x = nx; touch.y = ny;
+  }
+  zone.addEventListener('pointerdown', e => {
+    e.preventDefault(); touch.seen = true; applyTouchClass(); Sound.unlock();
+    if (touch.stickId !== null) return;
+    touch.stickId = e.pointerId;
+    try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+    [touch.ox, touch.oy] = local(e);
+    base.style.left = touch.ox + 'px'; base.style.top = touch.oy + 'px';
+    base.classList.add('active'); knob.style.transform = '';
+    touch.x = touch.y = 0;
+  });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === touch.stickId) { e.preventDefault(); moveStick(e); } });
+  const endStick = e => {
+    if (e.pointerId !== touch.stickId) return;
+    touch.stickId = null; touch.x = touch.y = 0;
+    base.classList.remove('active'); knob.style.transform = ''; placeStickHome();
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => zone.addEventListener(ev, endStick));
+
+  // 射擊：按住連發
+  const fireBtn = $('tbFire');
+  fireBtn.addEventListener('pointerdown', e => {
+    e.preventDefault(); touch.seen = true; Sound.unlock();
+    touch.fire = true; touch.fireId = e.pointerId; fireBtn.classList.add('down');
+    try { fireBtn.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  const endFire = e => { if (e.pointerId !== touch.fireId) return; touch.fire = false; touch.fireId = null; fireBtn.classList.remove('down'); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => fireBtn.addEventListener(ev, endFire));
+
+  // 特殊攻擊、暫停、自動射擊
+  const tap = (id, fn) => {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('down'); fn(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, () => el.classList.remove('down')));
+  };
+  tap('tbSpecial', () => { specialRequested = true; });
+  tap('tbPause', () => pauseGame());
+  tap('tbAuto', () => { settings.autoFire = !settings.autoFire; saveSettings(); syncTouchSettings(); toast(settings.autoFire ? '自動射擊：開' : '自動射擊：關', 1200); });
+
+  // 防止長按跳出選單、雙指縮放
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  window.addEventListener('touchstart', () => { if (!touch.seen) { touch.seen = true; applyTouchClass(); } }, { passive: true, once: true });
+  if (coarse.addEventListener) coarse.addEventListener('change', applyTouchClass);
+  window.addEventListener('resize', () => { if (touch.stickId === null) placeStickHome(); updateLabels(); });
+
+  // 設定面板
+  const sel = $('setTouch'), sens = $('setTouchSens'), af = $('setAutoFire'), vb = $('setVibrate');
+  sel.value = settings.touchMode; sens.value = settings.touchSens;
+  sel.addEventListener('change', () => { settings.touchMode = sel.value; saveSettings(); applyTouchClass(); sel.blur(); });
+  sens.addEventListener('input', () => { settings.touchSens = +sens.value; saveSettings(); syncTouchSettings(); });
+  af.addEventListener('change', () => { settings.autoFire = af.checked; saveSettings(); syncTouchSettings(); af.blur(); });
+  vb.addEventListener('change', () => { settings.vibrate = vb.checked; saveSettings(); if (vb.checked) buzz(40); vb.blur(); });
+  syncTouchSettings(); applyTouchClass(); placeStickHome(); updateLabels();
+}
+function syncTouchSettings() {
+  $('setAutoFire').checked = settings.autoFire; $('setVibrate').checked = settings.vibrate;
+  $('outTouchSens').textContent = (+settings.touchSens).toFixed(1);
+  $('tbAuto').classList.toggle('on', settings.autoFire);
+}
+let lastSpecialP = -1;
+function updateTouchHud() {
+  if (!P || !document.body.classList.contains('touch')) return;
+  const p = 1 - P.specialCd / CONFIG.special.cooldown, q = Math.round(p * 50) / 50;
+  if (q === lastSpecialP) return;
+  lastSpecialP = q;
+  const b = $('tbSpecial');
+  b.style.setProperty('--p', q);
+  b.classList.toggle('cool', P.specialCd > 0);
+  $('tbSpecialTxt').textContent = P.specialCd > 0 ? Math.ceil(P.specialCd) + ' 秒' : '特攻';
+}
+// 窄螢幕用短一點的按鈕文字
+function L(long, short) { return window.innerWidth <= 760 ? short : long; }
+function updateLabels() {
+  $('btnRestart').textContent = L('重新開始', '重來');
+  $('btnDrawer').textContent = L('排行榜．設定', '排行榜');
+  $('btnInstall').textContent = L('安裝 App', '安裝');
+  updateBtButtons(); updateSoundButtons();
+  $('btnFull').textContent = document.fullscreenElement ? L('離開全螢幕', '離開全螢幕') : L('全螢幕', '全螢幕');
+}
+
+/* =====================================================================
+ * 7-E. 安裝成手機 App（PWA）：離線快取＋「安裝到主畫面」
+ * ===================================================================== */
+let installPrompt = null;
+function isStandalone() {
+  return (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+}
+function bindPwa() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker 註冊失敗：', err));
+  }
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); installPrompt = e;
+    if (!isStandalone()) document.body.classList.add('can-install');
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null; document.body.classList.remove('can-install');
+    toast('已安裝！之後可以從手機主畫面的「藍鷹出擊」圖示開啟', 5000);
+  });
+  const doInstall = async () => {
+    if (!installPrompt) { toast('請用 Chrome 選單（右上角 ⋮）→「安裝應用程式」或「加到主畫面」', 5000); return; }
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch (_) {}
+    installPrompt = null; document.body.classList.remove('can-install');
+  };
+  $('btnInstall').addEventListener('click', e => { e.currentTarget.blur(); doInstall(); });
+  document.querySelectorAll('[data-act=install]').forEach(b => b.addEventListener('click', doInstall));
+}
+
 /* =====================================================================
  * 8. 遊戲狀態
  * ===================================================================== */
@@ -928,7 +1156,7 @@ function newGame() {
     spawnT: 1.5, groundT: 1, cloudT: 0.5, fuelItemT: CONFIG.items.fuelEvery, crateT: CONFIG.items.crateEvery,
     enemies: [], pBullets: [], eBullets: [], items: [], ground: [], clouds: [], fx: [], texts: [], rings: [],
     shake: 0, banner: { text: '第 1 波', sub: '準備迎戰！', t: 2.5, color: '#ffd23f' }, dying: 0, fuelWarned: false,
-    startedAt: new Date().toISOString(), usedMicrobit: false, specials: 0, itemsTaken: 0, lastHurt: '' };
+    startedAt: new Date().toISOString(), usedMicrobit: false, usedTouch: false, specials: 0, itemsTaken: 0, lastHurt: '' };
   P = { x: W / 2, y: H - 110, vx: 0, vy: 0, hp: d.hp, maxHp: d.hp, inv: 1.5, fireT: 0, power: 1,
     shieldT: 0, specialCd: 0, fuel: CONFIG.fuel.max, fuelDmgT: CONFIG.fuel.emptyDamageEvery, dead: false };
   specialRequested = false;
@@ -1057,6 +1285,7 @@ function trySpecial() {
   P.specialCd = CONFIG.special.cooldown;
   G.specials++;
   Sound.play('special');
+  buzz(30);
   P.shieldT = Math.max(P.shieldT, CONFIG.special.shieldTime);
   for (const b of G.eBullets) { b.dead = true; }
   G.rings.push({ x: P.x, y: P.y, r: 20, max: 520, t: 0 });
@@ -1113,6 +1342,7 @@ function damagePlayer(reason) {
   G.lastHurt = reason || '被敵彈擊中';
   addText(reason ? `${reason} -1 生命` : '-1 生命', P.x, P.y - 45, '#ff5a6e', 18);
   mbWrite('H');
+  buzz(P.hp <= 1 ? [120, 60, 200] : 90);
   Sound.play('hurt');
   if (P.hp <= 0) {
     P.dead = true; G.dying = 1.6; Sound.play('explodeL'); Sound.stopMusic();
@@ -1161,6 +1391,11 @@ function readInput() {
     x += tiltAxis(mb.x, mb.offX, settings.invertX);
     y -= tiltAxis(mb.y, mb.offY, settings.invertY);   // 往前傾（Y 變大）＝往上飛
     fire = fire || mb.a;
+  }
+  if (touchActive()) {
+    if (touch.stickId !== null || touch.fire || settings.autoFire) { if (G) G.usedTouch = true; }
+    x += touch.x; y += touch.y;
+    fire = fire || touch.fire || settings.autoFire;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
   const special = specialRequested; specialRequested = false;
@@ -1484,7 +1719,8 @@ function drawCanvasHud() {
     txt('頭目接近', W / 2, 32, 11, '#ffd0d6');
   }
   // 左下：特殊攻擊冷卻環
-  const cx = 38, cy = H - 40, ready = P.specialCd <= 0;
+  const T = touchActive();                      // 手機：把量表移到上方，避免被手指與按鈕擋住
+  const cx = 38, cy = T ? 132 : H - 40, ready = P.specialCd <= 0;
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(cx, cy, 27, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = ready ? '#4cc9f0' : '#3a5670'; ctx.lineWidth = 5;
@@ -1492,18 +1728,18 @@ function drawCanvasHud() {
   ctx.restore();
   sprite('shield', cx, cy, 24, 28, 0, ready ? (0.75 + Math.sin(G.time * 6) * 0.25) : 0.4);
   txt(ready ? '特殊攻擊 OK' : P.specialCd.toFixed(1) + ' 秒', cx + 34, cy - 8, 14, ready ? '#7fe3ff' : '#9fb8d3', 'left');
-  txt(ready ? 'Shift / 綠黃鍵' : '冷卻中', cx + 34, cy + 11, 12, '#cfe8ff', 'left');
+  txt(ready ? (T ? '按藍色特攻鍵' : 'Shift / 綠黃鍵') : '冷卻中', cx + 34, cy + 11, 12, '#cfe8ff', 'left');
   // 右下：燃料
-  const fx = W - 150, fy = H - 30, fp = P.fuel / CONFIG.fuel.max;
+  const fx = W - 150, fy = T ? 140 : H - 30, fp = P.fuel / CONFIG.fuel.max;
   sprite('fuel', fx - 16, fy - 4, 22, 25);
   ctx.fillStyle = '#000'; ctx.fillRect(fx, fy - 9, 136, 14);
   ctx.fillStyle = fp < 0.25 ? (Math.floor(G.time * 4) % 2 ? '#ff3b54' : '#7a1020') : '#ff9f1c';
   ctx.fillRect(fx + 2, fy - 7, 132 * fp, 10);
   txt('燃料 ' + Math.ceil(P.fuel) + '%', fx + 68, fy - 22, 13, '#fff');
   if (P.power > 1) txt('火力 Lv' + P.power, W - 12, 93, 14, '#ffd23f', 'right');
-  if (P.shieldT > 0) txt('護盾 ' + P.shieldT.toFixed(1) + ' 秒', W / 2, H - 22, 16, '#7fe3ff');
-  if (fp < 0.25 && Math.floor(G.time * 2) % 2 === 0) txt(P.fuel <= 0 ? '燃料耗盡！生命會持續減少' : '燃料不足！', W / 2, H - 70, 18, '#ff9f1c');
-  if (mb.connected && mb.stale) txt('micro:bit 訊號中斷，暫時改用鍵盤', W / 2, 100, 14, '#ff9f1c');
+  if (P.shieldT > 0) txt('護盾 ' + P.shieldT.toFixed(1) + ' 秒', W / 2, T ? 175 : H - 22, 16, '#7fe3ff');
+  if (fp < 0.25 && Math.floor(G.time * 2) % 2 === 0) txt(P.fuel <= 0 ? '燃料耗盡！生命會持續減少' : '燃料不足！', W / 2, T ? 200 : H - 70, 18, '#ff9f1c');
+  if (mb.connected && mb.stale) txt('micro:bit 訊號中斷，暫時改用鍵盤／觸控', W / 2, T ? 225 : 100, 14, '#ff9f1c');
   // 中央橫幅
   if (G.banner) {
     const a = Math.min(1, G.banner.t * 2);
@@ -1533,6 +1769,8 @@ function updateMbRaw(now) {
 const OVERLAYS = ['ovLoading', 'ovStart', 'ovPause', 'ovOver'];
 function showOverlay(id) { OVERLAYS.forEach(o => $(o).classList.toggle('show', o === id)); }
 function updateButtons() {
+  document.body.dataset.state = state;
+  if (state !== 'playing') touchReset();
   $('btnPause').disabled = state !== 'playing';
   $('btnResume').disabled = state !== 'paused';
   $('btnRestart').disabled = !(state === 'playing' || state === 'paused' || state === 'over');
@@ -1562,7 +1800,7 @@ function restartGame() { if (!playerName) { toTitle(); return; } beginRun(); }
 function pauseGame(reason) {
   if (state !== 'playing' || (P && P.dead)) return;
   state = 'paused'; keys.clear(); Sound.stopMusic();
-  $('pauseReason').textContent = reason || '按「繼續」或 P 鍵回到遊戲';
+  $('pauseReason').textContent = reason || (touchActive() ? '按「繼續」回到遊戲' : '按「繼續」或 P 鍵回到遊戲');
   showOverlay('ovPause'); updateButtons();
 }
 function resumeGame() { if (state !== 'paused') return; state = 'playing'; Sound.startMusic(G.boss ? 'boss' : 'main'); showOverlay(null); updateButtons(); focusGame(); }
@@ -1593,7 +1831,7 @@ function endGame() {
     id: rec.id, name: playerName, score: G.score, kills: G.kills, wave: G.wave, bosses: G.wave - 1,
     difficulty: G.diff.label, durationSec: Math.round(G.time * 10) / 10,
     startedAt: G.startedAt, endedAt: rec.time, endReason: G.lastHurt || '未知',
-    control: G.usedMicrobit ? 'micro:bit' : '鍵盤', specials: G.specials, items: G.itemsTaken,
+    control: G.usedMicrobit ? 'micro:bit' : G.usedTouch ? '觸控' : '鍵盤', specials: G.specials, items: G.itemsTaken,
     browser: browserSummary(), version: GAME_VERSION,
   });
 }
@@ -1637,9 +1875,9 @@ function bindSettings() {
   updateSoundButtons();
 }
 function updateSoundButtons() {
-  $('btnSfx').textContent = settings.sfxOn ? '音效 開' : '音效 關';
+  $('btnSfx').textContent = settings.sfxOn ? L('音效 開', '音效開') : L('音效 關', '音效關');
   $('btnSfx').className = 'btn sm ' + (settings.sfxOn ? 'green' : 'off');
-  $('btnMusic').textContent = settings.musicOn ? '音樂 開' : '音樂 關';
+  $('btnMusic').textContent = settings.musicOn ? L('音樂 開', '音樂開') : L('音樂 關', '音樂關');
   $('btnMusic').className = 'btn sm ' + (settings.musicOn ? 'green' : 'off');
 }
 function toggleSound(which) {
@@ -1713,6 +1951,7 @@ function frame(now) {
   if (state === 'playing' || (state === 'over' && G && G.dying > 0)) update(dt);
   render();
   mbWatchdog(now);
+  updateTouchHud();
   updateMbRaw(now);
   if (mb.connected) {
     const mode = state === 'playing' ? (P && P.specialCd > 0 ? 'S' : 'G') : state === 'paused' ? 'P' : state === 'over' ? 'O' : 'C';
@@ -1725,9 +1964,9 @@ function frame(now) {
  * 14. 啟動
  * ===================================================================== */
 (function init() {
-  resize(); bindSettings(); bindCloud(); updateButtons(); updateBtButtons(); refreshBoards();
+  resize(); bindSettings(); bindCloud(); bindTouch(); bindPwa(); updateButtons(); updateBtButtons(); refreshBoards();
   cachedHigh = highScore();
-  if (!navigator.bluetooth) setBt('err', '此瀏覽器不支援藍牙', '請用電腦版 Chrome／Edge 才能連 micro:bit；鍵盤仍可正常遊玩。');
+  if (!navigator.bluetooth) setBt('err', '此瀏覽器不支援藍牙', '請用 Chrome／Edge（電腦或 Android）才能連 micro:bit；鍵盤與觸控仍可正常遊玩。');
   else if (!window.isSecureContext) setBt('err', '目前網址無法使用藍牙', '請用 http://localhost 或 https:// 開啟才能連 micro:bit；鍵盤仍可正常遊玩。');
   requestAnimationFrame(frame);
   loadAssets().then(missing => {

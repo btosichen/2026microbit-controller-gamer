@@ -211,7 +211,7 @@ function validateRecord(r) {
     startedAt: toDate(r.startedAt),
     endedAt: toDate(r.endedAt),
     endReason: cleanText(r.endReason, 20),
-    control: ['鍵盤', 'micro:bit'].indexOf(r.control) >= 0 ? r.control : '未知',
+    control: ['鍵盤', 'micro:bit', '觸控'].indexOf(r.control) >= 0 ? r.control : '未知',
     specials: toInt(r.specials || 0, 0, 100000, '特殊攻擊次數'),
     items: toInt(r.items || 0, 0, 100000, '道具數'),
     browser: cleanText(r.browser, 40),
