@@ -174,6 +174,7 @@
     <button id="btnSfx" class="btn sm green" title="音效開關（M 鍵切換全部聲音）">音效 開</button>
     <button id="btnMusic" class="btn sm green" title="背景音樂開關">音樂 開</button>
     <button id="btnFull" class="btn sm gray" title="全螢幕（F 鍵）">全螢幕</button>
+    <a class="btn sm blue" href="mobile.html" title="專為手機設計的橫向版本" style="text-decoration:none">手機版</a>
     <button id="btnInstall" class="btn sm green" title="把遊戲安裝到手機主畫面">安裝 App</button>
     <button id="btnDrawer" class="btn sm">排行榜．設定</button>
   </div>
@@ -353,7 +354,9 @@
 /* =====================================================================
  * 1. 可調整設定（老師、學生可以改這裡）
  * ===================================================================== */
-const H = 800;   // 遊戲「邏輯高度」固定 800，所有碰撞都用邏輯座標計算，縮放視窗不會錯位
+const MOBILE = !!window.MOBILE_EDITION;   // mobile.html（橫向手機版）會在載入前設定 MOBILE_EDITION = true
+const H = MOBILE ? 560 : 800;   // 遊戲「邏輯高度」：電腦版 800；手機橫拿畫面較矮，用 560 讓飛機看起來大一點
+const SPEED_SCALE = MOBILE ? 0.85 : 1;   // 手機版畫面較矮，敵機與子彈稍微放慢，反應時間才足夠
 let W = 480;     // 邏輯寬度會依視窗比例自動調整（滿版），最窄 340（手機直拿）、最寬 1500
 
 const CONFIG = {
@@ -385,7 +388,7 @@ const CONFIG = {
 };
 
 // 分數表
-const GAME_VERSION = '1.4';
+const GAME_VERSION = MOBILE ? '1.5-mobile' : '1.5';
 
 const SCORE = { red: 100, orange: 150, purple: 200, drone: 80, aa: 250, radar: 300,
   bossBase: 3000, bossPerWave: 1000, star: 500, heart: 200, shield: 200, fuel: 150, crate: 300 };
@@ -999,10 +1002,12 @@ async function loadTop() {
  * 7-D. 手機觸控操作：虛擬搖桿（左半邊任意位置）＋射擊／特殊攻擊／暫停按鈕
  * ===================================================================== */
 const touch = { stickId: null, ox: 0, oy: 0, x: 0, y: 0, fire: false, fireId: null, seen: false };
+const touchRoot = () => $('app') || stage;         // 觸控座標的基準（手機版是整個畫面）
 const STICK_R = 56;                                    // 搖桿可拉動的半徑（螢幕像素）
 const coarse = window.matchMedia ? window.matchMedia('(pointer: coarse)') : { matches: false };
 function touchActive() {
   if (settings.touchMode === 'on') return true;
+  if (MOBILE && settings.touchMode !== 'off') return true;
   if (settings.touchMode === 'off') return false;
   return coarse.matches || touch.seen;
 }
@@ -1013,14 +1018,20 @@ function touchReset() {
   const f = $('tbFire'); if (f) f.classList.remove('down');
 }
 function placeStickHome() {
-  const r = stage.getBoundingClientRect(), base = $('stickBase');
+  const r = touchRoot().getBoundingClientRect(), base = $('stickBase');
+  if (MOBILE && $('leftPanel')) {          // 手機版：搖桿預設位置在左側面板下方
+    const lp = $('leftPanel').getBoundingClientRect();
+    base.style.left = (lp.left - r.left + lp.width / 2) + 'px';
+    base.style.top = (lp.bottom - r.top - Math.min(95, lp.height * 0.26)) + 'px';
+    return;
+  }
   base.style.left = Math.min(120, r.width * 0.24) + 'px';
   base.style.top = (r.height - 140) + 'px';
 }
 function buzz(pattern) { if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (_) {} } }
 function bindTouch() {
   const zone = $('tzMove'), base = $('stickBase'), knob = $('stickKnob');
-  const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const local = e => { const r = touchRoot().getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function moveStick(e) {
     const [px, py] = local(e);
     let dx = px - touch.ox, dy = py - touch.oy;
@@ -1104,13 +1115,13 @@ function updateTouchHud() {
   $('tbSpecialTxt').textContent = P.specialCd > 0 ? Math.ceil(P.specialCd) + ' 秒' : '特攻';
 }
 // 窄螢幕用短一點的按鈕文字
-function L(long, short) { return window.innerWidth <= 760 ? short : long; }
+function L(long, short) { return (MOBILE || window.innerWidth <= 760) ? short : long; }
 function updateLabels() {
   $('btnRestart').textContent = L('重新開始', '重來');
-  $('btnDrawer').textContent = L('排行榜．設定', '排行榜');
+  $('btnDrawer').textContent = L('排行榜．設定', MOBILE ? '選單' : '排行榜');
   $('btnInstall').textContent = L('安裝 App', '安裝');
   updateBtButtons(); updateSoundButtons();
-  $('btnFull').textContent = document.fullscreenElement ? L('離開全螢幕', '離開全螢幕') : L('全螢幕', '全螢幕');
+  $('btnFull').textContent = document.fullscreenElement ? L('離開全螢幕', '縮小') : L('全螢幕', '全螢幕');
 }
 
 /* =====================================================================
@@ -1140,6 +1151,79 @@ function bindPwa() {
   };
   $('btnInstall').addEventListener('click', e => { e.currentTarget.blur(); doInstall(); });
   document.querySelectorAll('[data-act=install]').forEach(b => b.addEventListener('click', doInstall));
+}
+
+
+/* =====================================================================
+ * 7-F. 橫向手機版（mobile.html）專用：左右側面板資訊、畫面內精簡 HUD、橫向提示
+ * ===================================================================== */
+function mset(id, v) { const el = $(id); if (el && el._v !== v) { el._v = v; el.textContent = v; } }
+let mHeartsN = -1;
+function updateMobileHud() {
+  mset('mName', playerName || '－');
+  mset('mHigh', Math.max(cachedHigh, G ? G.score : 0).toLocaleString());
+  if (!G || !P) return;
+  mset('mScore', G.score.toLocaleString());
+  mset('mKills', String(G.kills));
+  mset('mWave', G.boss ? `第 ${G.wave} 波．頭目戰` : `第 ${G.wave} 波`);
+  mset('mPower', 'Lv ' + P.power);
+  mset('mShield', P.shieldT > 0 ? P.shieldT.toFixed(1) + ' 秒' : '－');
+  const box = $('mHearts');
+  if (mHeartsN !== P.maxHp) {
+    mHeartsN = P.maxHp; box.innerHTML = '';
+    for (let i = 0; i < P.maxHp; i++) { const im = document.createElement('img'); im.src = 'assets/' + encodeURIComponent(ASSET_FILES.heart) + '.png'; im.alt = ''; box.appendChild(im); }
+  }
+  for (let i = 0; i < box.children.length; i++) { const e = i >= P.hp; if (box.children[i]._e !== e) { box.children[i]._e = e; box.children[i].classList.toggle('empty', e); } }
+  const fp = P.fuel / CONFIG.fuel.max, fw = Math.round(fp * 100) + '%', fb = $('mFuelBar');
+  if (fb._w !== fw) { fb._w = fw; fb.style.width = fw; }
+  fb.classList.toggle('low', fp < 0.25);
+  mset('mFuelTxt', Math.ceil(P.fuel) + '%');
+}
+function drawMobileCanvasHud() {
+  // 頭目血條／頭目接近進度（畫面頂端）
+  if (G.boss) {
+    const b = G.boss, bw = Math.min(260, W - 80), x = W / 2 - bw / 2, y = 14;
+    ctx.fillStyle = '#000'; ctx.fillRect(x - 3, y - 3, bw + 6, 16);
+    ctx.fillStyle = '#4a0b14'; ctx.fillRect(x, y, bw, 10);
+    ctx.fillStyle = b.hp < b.maxHp * 0.5 ? '#ff9f1c' : '#ff3b54'; ctx.fillRect(x, y, bw * Math.max(0, b.hp / b.maxHp), 10);
+    txt('頭目', x - 6, y + 5, 14, '#fff', 'right');
+  } else {
+    const p = G.waveTime / CONFIG.waveDuration;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(W / 2 - 60, 10, 120, 6);
+    ctx.fillStyle = '#ff5a6e'; ctx.fillRect(W / 2 - 60, 10, 120 * p, 6);
+    txt('頭目接近', W / 2, 26, 11, '#ffd0d6');
+  }
+  const fp = P.fuel / CONFIG.fuel.max;
+  if (P.shieldT > 0) txt('護盾 ' + P.shieldT.toFixed(1) + ' 秒', W / 2, H - 20, 16, '#7fe3ff');
+  if (fp < 0.25 && Math.floor(G.time * 2) % 2 === 0) txt(P.fuel <= 0 ? '燃料耗盡！生命會持續減少' : '燃料不足！', W / 2, H - 48, 18, '#ff9f1c');
+  if (mb.connected && mb.stale) txt('micro:bit 訊號中斷，暫時改用觸控', W / 2, 50, 14, '#ff9f1c');
+  if (G.banner) {
+    const a = Math.min(1, G.banner.t * 2);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, H * 0.36 - 38, W, 80);
+    txt(G.banner.text, W / 2, H * 0.36 - 10, 30, G.banner.color);
+    txt(G.banner.sub, W / 2, H * 0.36 + 22, 14, '#fff');
+    ctx.restore();
+  }
+}
+// 進入全螢幕並鎖定橫向（需在按鈕點擊時呼叫；已安裝成 App 時會自動橫向）
+function enterLandscape() {
+  const el = document.documentElement;
+  const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} };
+  if (!document.fullscreenElement && el.requestFullscreen && !isStandalone()) el.requestFullscreen().then(lock).catch(() => {});
+  else lock();
+}
+function checkOrientation() {
+  const portrait = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle('portrait', portrait);
+  if (portrait && state === 'playing') pauseGame('請把手機橫過來，再按「繼續」');
+}
+function bindMobile() {
+  window.addEventListener('resize', checkOrientation);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', checkOrientation);
+  checkOrientation();
+  document.querySelectorAll('[data-act=landscape]').forEach(b => b.addEventListener('click', enterLandscape));
+  new ResizeObserver(() => { if (touch.stickId === null) placeStickHome(); }).observe($('app'));
 }
 
 /* =====================================================================
@@ -1174,7 +1258,7 @@ const ENEMY = {
   drone:  { hp: 1, r: 17, speed: 125, fire: [2.2, 3.4], drop: 0.05 },
 };
 function makeEnemy(type, x, y) {
-  const d = ENEMY[type], sp = G.diff.speed * (1 + (dm() - 1) * 0.5);
+  const d = ENEMY[type], sp = SPEED_SCALE * G.diff.speed * (1 + (dm() - 1) * 0.5);
   const hp = d.hp + (type !== 'drone' ? Math.floor((G.wave - 1) / 2) : 0);
   const [w, h] = SIZE[type];
   return { type, x, y, w, h, hp, r: d.r, t: 0, baseX: x, vx: 0, vy: d.speed * sp, phase: 'enter',
@@ -1265,7 +1349,7 @@ function bossPattern(b) {
 }
 
 /* ---------- 射擊 ---------- */
-function bulletSpeed() { return 210 * G.diff.bullet * (1 + (G.wave - 1) * 0.06); }
+function bulletSpeed() { return 210 * SPEED_SCALE * G.diff.bullet * (1 + (G.wave - 1) * 0.06); }
 function aimAngle(x, y) { return Math.atan2(P.y - y, P.x - x); }
 function enemyShoot(x, y, ang, sp) { Sound.play('enemyShot'); G.eBullets.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 5 }); }
 function firePlayer() {
@@ -1442,7 +1526,7 @@ function updateEnemies(dt) {
           e.aimT -= dt;
           if (e.aimT <= 0) {
             e.phase = 'dive';
-            const a = aimAngle(e.x, e.y), s = 270 * G.diff.speed;
+            const a = aimAngle(e.x, e.y), s = 270 * SPEED_SCALE * G.diff.speed;
             e.vx = Math.cos(a) * s; e.vy = Math.max(130, Math.sin(a) * s);
           }
         } else { e.x += e.vx * dt; e.y += e.vy * dt; }
@@ -1697,6 +1781,7 @@ function hpBar(x, y, w, p, color = '#3ddc97') {
   ctx.fillStyle = color; ctx.fillRect(x - w / 2, y - 1, w * clamp(p, 0, 1), 3);
 }
 function drawCanvasHud() {
+  if (MOBILE) { drawMobileCanvasHud(); return; }
   // 左上：分數與生命
   txt('飛行員 ' + playerName, 12, 18, 15, '#cfe8ff', 'left');
   txt('分數 ' + G.score.toLocaleString(), 12, 43, 22, '#ffd23f', 'left');
@@ -1789,6 +1874,7 @@ function startGame() {
   $('nameInput').value = name;
   playerName = name;
   settings.lastName = name; settings.difficulty = $('diffSelect').value; saveSettings();
+  if (MOBILE) enterLandscape();
   beginRun();
 }
 function beginRun() {
@@ -1897,7 +1983,7 @@ function toggleFullscreen() {
   else document.exitFullscreen?.();
 }
 $('btnFull').addEventListener('click', e => { e.currentTarget.blur(); toggleFullscreen(); });
-document.addEventListener('fullscreenchange', () => { $('btnFull').textContent = document.fullscreenElement ? '離開全螢幕' : '全螢幕'; });
+document.addEventListener('fullscreenchange', () => { $('btnFull').textContent = document.fullscreenElement ? L('離開全螢幕', '縮小') : '全螢幕'; });
 
 // 右側抽屜
 function setDrawer(open) {
@@ -1952,6 +2038,7 @@ function frame(now) {
   render();
   mbWatchdog(now);
   updateTouchHud();
+  if (MOBILE) updateMobileHud();
   updateMbRaw(now);
   if (mb.connected) {
     const mode = state === 'playing' ? (P && P.specialCd > 0 ? 'S' : 'G') : state === 'paused' ? 'P' : state === 'over' ? 'O' : 'C';
@@ -1964,7 +2051,7 @@ function frame(now) {
  * 14. 啟動
  * ===================================================================== */
 (function init() {
-  resize(); bindSettings(); bindCloud(); bindTouch(); bindPwa(); updateButtons(); updateBtButtons(); refreshBoards();
+  resize(); bindSettings(); bindCloud(); bindTouch(); bindPwa(); if (MOBILE) bindMobile(); updateButtons(); updateBtButtons(); refreshBoards();
   cachedHigh = highScore();
   if (!navigator.bluetooth) setBt('err', '此瀏覽器不支援藍牙', '請用 Chrome／Edge（電腦或 Android）才能連 micro:bit；鍵盤與觸控仍可正常遊玩。');
   else if (!window.isSecureContext) setBt('err', '目前網址無法使用藍牙', '請用 http://localhost 或 https:// 開啟才能連 micro:bit；鍵盤仍可正常遊玩。');
@@ -1979,7 +2066,8 @@ function frame(now) {
       return;
     }
     state = 'start'; showOverlay('ovStart'); updateButtons();
-    $('nameInput').focus();
+    if (!MOBILE && coarse.matches) toast('用手機玩？建議改開橫向「手機版」：按上方的「手機版」', 6000);
+    if (!coarse.matches) $('nameInput').focus();
   });
 })();
 </script>

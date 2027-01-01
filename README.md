@@ -1,12 +1,15 @@
 # 藍鷹出擊：micro:bit 像素空戰｜使用說明
 
-> 📱 **Android 手機版**：用手機 Chrome 開啟 https://btosichen.github.io/2026microbit-controller-gamer/ ，按「安裝」就能把遊戲裝到主畫面，像 App 一樣全螢幕遊玩（詳見第 8 節）。
+> 📱 **橫向手機版（推薦手機使用）**：用 Android 手機 Chrome 開啟 https://btosichen.github.io/2026microbit-controller-gamer/mobile.html ，按「安裝」就能把「藍鷹手機版」裝到主畫面（詳見第 9 節）。
+> 💻 電腦版：https://btosichen.github.io/2026microbit-controller-gamer/
 
 ## 1. 檔案結構
 
 ```
 飛行戰鬥遊戲素材包/
-├── index.html               ← 遊戲本體（HTML＋CSS＋JavaScript＋音效，全在這一個檔）
+├── index.html               ← 遊戲本體（電腦版；HTML＋CSS＋JavaScript＋音效，全在這一個檔）
+├── mobile.html              ← 橫向手機版（和 index.html 共用同一份遊戲程式，只換版面）
+├── manifest-mobile.webmanifest ← 手機版 App 設定（橫向、全螢幕、紅框圖示）
 ├── microbit-controller.ts   ← micro:bit 遙控器程式（Yahboom YB-EMH02 搖桿手把版，MakeCode JavaScript）
 ├── README.md                ← 本說明
 ├── manifest.webmanifest     ← 手機 App 設定（名稱、圖示、全螢幕）
@@ -185,3 +188,26 @@
 - **紀錄功能不變**：本機排行榜（前 10 名）和 Google 試算表雲端紀錄都照常運作。試算表的「操控方式」欄會顯示「觸控」（要先把新版 `Code.gs` 貼到 Apps Script 並重新部署；沒更新的話這一欄會顯示「未知」，其他資料照常記錄）。沒有網路時，成績會先存在手機裡，連上網後自動補送。
 - 手機版 Chrome 也支援藍牙，所以 Android 手機一樣可以按「micro:bit」連接手把。
 - **更新遊戲後**：把 `sw.js` 第一行附近 `CACHE = 'skyace-v1.4'` 的版本號加 1，手機下次開啟時就會自動下載新版本。
+
+## 9. 橫向手機版（mobile.html）
+
+這是專為手機**橫拿**設計的獨立版本，主畫面上會有自己的「藍鷹手機版」圖示（紅框＋手把）。電腦版 `index.html` 不受影響，兩個版本都可以安裝。
+
+**安裝**
+1. 用 Android 手機的 **Chrome** 開啟：https://btosichen.github.io/2026microbit-controller-gamer/mobile.html
+2. 按右上的「**安裝**」，或開始畫面的「安裝『藍鷹出擊 手機版』到主畫面」。沒看到按鈕的話，按 Chrome 右上 ⋮ →「**安裝應用程式**」／「**加到主畫面**」。
+3. 從主畫面的「藍鷹手機版」圖示開啟，就會自動全螢幕並橫向顯示。
+
+**畫面配置（橫拿）**
+
+| 位置 | 內容 |
+|---|---|
+| 左側 | 飛行員、分數、最高分、生命、波次、擊落數；下半部是**搖桿區**（手指按住拖曳就是搖桿） |
+| 中間 | 戰場（直向捲動） |
+| 右側 | 選單、音效、音樂、全螢幕、燃料、火力、護盾；下方是 **II 暫停**、**藍色特攻鍵**、**紅色射擊鍵**、**自動射擊** |
+
+- 手機直拿時會提示「請把手機橫過來」，遊戲也會自動暫停。
+- 因為橫拿時畫面比較矮，手機版把戰場高度調成 560，並把敵機與子彈速度放慢 15%（`index.html` 開頭的 `H`、`SPEED_SCALE`），讓反應時間足夠。
+- **紀錄功能相同**：同一支手機上，手機版和電腦版共用本機排行榜與設定；成績照樣上傳到 Google 試算表，「遊戲版本」欄會顯示 `1.5-mobile`，方便分辨。
+- 選單裡可以看排行榜、雲端排行榜、調整搖桿靈敏度、音量，也能連接 micro:bit 手把。
+- **修改遊戲內容**：遊戲邏輯都在 `index.html` 的 `<script>` 裡，`mobile.html` 用的是同一份程式。改完 `index.html` 後，記得把 `<script>` 區塊同步到 `mobile.html`（或請 Claude 重新產生）。

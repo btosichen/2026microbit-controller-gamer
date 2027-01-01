@@ -1,10 +1,12 @@
 /* 藍鷹出擊 — Service Worker：讓遊戲可以安裝到手機、沒有網路也能玩
- * 更新遊戲後，把 CACHE 的版本號改一下（例如 v1.4 → v1.5），手機下次開啟就會抓新版本。
+ * 更新遊戲後，把 CACHE 的版本號改一下（例如 v1.5 → v1.6），手機下次開啟就會抓新版本。
  * Google 試算表（script.google.com）的上傳不會被快取，永遠直接連網。 */
-const CACHE = 'skyace-v1.4';
+const CACHE = 'skyace-v1.5';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './mobile.html', './manifest-mobile.webmanifest',
+  './icons/mobile-192.png', './icons/mobile-512.png', './icons/mobile-maskable-512.png',
   "./assets/%E5%9C%B0%E9%9D%A2%E9%98%B2%E7%A9%BA%E7%A0%B2.png",
   "./assets/%E5%A4%A7%E5%9E%8B%E7%88%86%E7%82%B8.png",
   "./assets/%E5%B0%8F%E5%9E%8B%E7%88%86%E7%82%B8.png",
@@ -55,7 +57,7 @@ self.addEventListener('fetch', event => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy));
         return res;
-      }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+      }).catch(() => caches.match(req).then(r => r || caches.match(url.pathname.endsWith('mobile.html') ? './mobile.html' : './index.html')))
     );
     return;
   }
